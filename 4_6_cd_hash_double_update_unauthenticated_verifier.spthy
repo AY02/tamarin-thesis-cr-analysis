@@ -96,7 +96,7 @@ rule P_response:
       p_sig = sign(p_m, ~ltkPV)
       next_hP = h(<hP, ~nP>)
   in
-    [ In(<v_m, v_sig>),
+    [ In(v_m),
       St_PV(~idP, prev_hP, prev_nP),
       !Binding_PV($P, $V, ~idP, ~idV, pkPV, ~ltkPV),
       Fr(~nP) ]
