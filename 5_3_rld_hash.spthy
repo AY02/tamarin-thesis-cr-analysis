@@ -286,6 +286,55 @@ lemma response_loss_detection_soundness:
       Response(p ,v, hP2, nP2, ch2) @i2 &
       #i1 < #i2 & #i2 < #i3)"
 
+// Helper lemmas for the clone detection lemmas below. Without them Tamarin unrolls
+// the hash chain backwards forever.
+
+// V can only verify a nonce of P after P has sent it.
+lemma helper_response_before_verify[reuse]:
+  "All p v p2 v2 hP hP2 nP ch ch2 #i #j.
+    Response(p, v, hP, nP, ch) @i & Verify(v2, p2, hP2, nP, ch2) @j
+    ==> #i < #j"
+
+// If V's state after an accepted response is also a state reached by P, then that
+// accepted response came from P.
+lemma helper_chain_agreement[reuse, use_induction]:
+  "All p v hP1 nP1 ch1 hP nP nP_v ch_p ch_v #i #j #k.
+    Verify(v, p, hP1, nP1, ch1) @i & Accept(v, p) @i &
+    Challenge(v, p, h(<hP, nP>), nP_v, ch_v) @j & #i < #j &
+    Response(p, v, hP, nP, ch_p) @k
+    ==>
+    Ex #r. Response(p, v, hP1, nP1, ch1) @r & #r < #i"
+
+// V sends a new challenge after a verification only if it accepted the response.
+lemma helper_challenge_then_accept[reuse, use_induction]:
+  "All p v hP1 nP1 ch1 hP nP ch #i #j.
+    Verify(v, p, hP1, nP1, ch1) @i & Challenge(v, p, hP, nP, ch) @j & #i < #j
+    ==> Accept(v, p) @i"
+
+// V verifies again after a verification only if it accepted the first response.
+lemma helper_verify_then_accept[reuse]:
+  "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i #j.
+    Verify(v, p, hP1, nP1, ch1) @i & Verify(v, p, hP2, nP2, ch2) @j & #i < #j
+    ==> Accept(v, p) @i"
+
+// P extends a chain state only if P itself produced that state.
+lemma helper_response_chain[reuse]:
+  "All p v hP nP hP2 nP2 ch2 #j.
+    Response(p, v, hP2, nP2, ch2) @j & hP2 = h(<h(<hP, nP>), ch2>)
+    ==> Ex ch #i. Response(p, v, hP, nP, ch) @i & #i < #j"
+
+// A later verification extends the state V sent in a challenge after the first one,
+// directly or with one lost response in between, unless V detects a cloning.
+lemma helper_verify_chain[reuse, heuristic=S]:
+  "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i #j.
+    Verify(v, p, hP1, nP1, ch1) @i & Verify(v, p, hP2, nP2, ch2) @j & #i < #j
+    ==>
+    (Ex hP nP nP_v ch #c.
+      Challenge(v, p, h(<hP, nP>), nP_v, ch) @c & #i < #c &
+      ((hP2 = h(<h(<hP, nP>), ch2>)) |
+       (Ex n. hP2 = h(<h(<h(<h(<hP, nP>), ch>), n>), ch2>)))) |
+    (Ex #d. DetectCloning(v, p) @d)"
+
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
@@ -305,7 +354,6 @@ lemma clone_detection_in_compromised_previous_session_verifier_key[use_induction
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
-// Note: Provable manually (we need to force the reveal of V's key).
 lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, hP1, nP1, ch1) @i2 &
@@ -335,7 +383,6 @@ lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_ind
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
-// Note It should be true, but the proof doesn't terminate.
 lemma clone_detection_in_compromised_previous_session_both_keys_unreliable[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i2 #i3 #i4.
     (Ex #i. Reveal_ltk_PV(p, v) @i) &
