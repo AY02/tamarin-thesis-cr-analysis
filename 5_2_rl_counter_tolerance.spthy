@@ -436,7 +436,8 @@ lemma clone_detection_in_compromised_previous_session_verifier_key_unreliable[us
 // Lemma relaxation: V's key is not clonable.
 // Note:
 // - The premises are restrictive (one challenge timeout, two accepts) so that Tamarin
-//   terminates
+//   terminates; an honest trace satisfies them, so the lemma is not vacuous (found
+//   with an exists-trace lemma and --stop-on-trace=BFS in about 2.5 minutes)
 // - Proved in about 2 seconds thanks to the helper lemmas above
 // - Before the challenge was bound into the state, the lemma was false (Tamarin finds
 //   the trace with --stop-on-trace=BFS):
