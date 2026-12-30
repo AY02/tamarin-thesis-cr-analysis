@@ -380,8 +380,7 @@ lemma clone_detection_in_compromised_previous_session_verifier_key_reliable[use_
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
-// Note: It takes a few minutes to prove it (MacBook Air M1 8GB RAM)
-// About 3 minutes with Tamarin 1.12.0 on a ThinkPad T16 Gen 4.
+// Note: Proved in a few seconds thanks to the helper lemmas above.
 lemma clone_detection_in_compromised_previous_session_prover_key_reliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &

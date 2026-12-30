@@ -382,10 +382,11 @@ lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_ind
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
 // Note:
-// - Tamarin 1.12.0 crashes on this lemma ("<<loop>>") with the default search
-// - SEQDFS finds the counterexample automatically in about 40 seconds:
-//   tamarin-prover 5_1_rld_counter.spthy --stop-on-trace=SEQDFS
-//     --prove=clone_detection_in_compromised_previous_session_prover_key_unreliable
+// - With the default search, Tamarin 1.12.0 does not terminate on this lemma or
+//   crashes ("<<loop>>")
+// - SEQDFS finds the counterexample automatically in under a minute. To prove the
+//   whole file:
+//   tamarin-prover 5_1_rld_counter.spthy --prove --stop-on-trace=SEQDFS
 // - The lemma has intentionally more restrictive constraints to make it easier to
 //   find the counterexample
 // False: A is able to pass off a cloning as a response loss.

@@ -87,16 +87,18 @@ The "Results" column gives the lemmas verified / falsified with Tamarin 1.12.0.
 
 - **`5_1_rld_counter`**
   - `clone_detection_in_compromised_previous_session_prover_key_reliable` and
-    `executability_honest_consecutive_sessions` each take about 2–3 minutes.
-  - `clone_detection_in_compromised_previous_session_prover_key_unreliable` makes
-    Tamarin crash with `<<loop>>` under the default search strategy. With
-    `--stop-on-trace=SEQDFS`, Tamarin finds the counterexample automatically in
-    about 40 s:
+    `executability_honest_consecutive_sessions` each take about 2–4 minutes.
+  - Prove this file with `--stop-on-trace=SEQDFS`. All 18 lemmas then finish in
+    about 3.5 minutes:
 
     ```sh
-    tamarin-prover 5_1_rld_counter.spthy --stop-on-trace=SEQDFS \
-      --prove=clone_detection_in_compromised_previous_session_prover_key_unreliable
+    tamarin-prover 5_1_rld_counter.spthy --prove --stop-on-trace=SEQDFS
     ```
+
+  - Under the default search strategy,
+    `clone_detection_in_compromised_previous_session_prover_key_unreliable` does
+    not terminate or makes Tamarin crash (`<<loop>>`). With `SEQDFS`, Tamarin finds
+    its counterexample automatically in under a minute.
 
 - **`5_2_rl_counter_tolerance`**
   - The shared state binds each nonce of the prover to the challenge it answered
