@@ -115,7 +115,6 @@ for `5_1_rld_counter.spthy`.
 ```
 .
 ├── 0_*.spthy … 5_3_*.spthy      models used for the thesis results (table above)
-├── 5_1_rld_counter_proof.spthy  saved proof output for 5_1
 ├── images/                      Tamarin graphs used as figures in the thesis
 ├── old/                         older versions of the models (not part of the results)
 └── not_significant/             side experiments (not part of the results)
