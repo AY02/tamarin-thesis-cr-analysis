@@ -398,6 +398,10 @@ lemma clone_detection_in_compromised_previous_session_verifier_key_unreliable[us
 //   find the counterexample
 // - The assumptions are too restrictive, we need a way to prevent infinite chains of
 //   challenge -> timeout and response -> verify
+// - Open: no proof and no counterexample found, so its truth is still unknown
+// - Does not terminate within 50 seconds with the heuristics s, S, C and I, nor
+//   within 110 seconds with --stop-on-trace=SEQDFS
+// - Possible next step: helper lemmas, as done in 5_3_rld_hash.spthy
 lemma clone_detection_in_compromised_previous_session_prover_key_unreliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 & Accept(v, p) @i2 &
