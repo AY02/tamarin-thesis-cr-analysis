@@ -80,11 +80,8 @@ The "Results" column gives the lemmas verified / falsified with Tamarin 1.12.0.
 | `4_5_cd_hash_double_update.spthy` | Double-update hash chain: the chain absorbs the challenge, then the prover nonce | 4.4.4 | 9 / 1 |
 | `4_6_cd_hash_double_update_unauthenticated_verifier.spthy` | Double-update hash chain with an unauthenticated verifier | 4.4.4 | 6 / 1 |
 | `5_1_rld_counter.spthy` | Response loss detection with counters (detection without tolerance) | 4.5.1 | 16 / 2 |
-| `5_2_rl_counter_tolerance.spthy` | Response loss tolerance with counters (tolerance without detection) | 4.5.2 | see below |
+| `5_2_rl_counter_tolerance.spthy` | Response loss tolerance with counters (tolerance without detection) | 4.5.2 | 21 / 1 |
 | `5_3_rld_hash.spthy` | Response loss detection with a double-update hash chain (the ideal protocol) | 4.6 | 19 / 0 |
-
-`5_1_rld_counter_proof.spthy` is not a model. It is a saved Tamarin proof output
-for `5_1_rld_counter.spthy`.
 
 ### Notes on the response-loss models
 
@@ -102,9 +99,12 @@ for `5_1_rld_counter.spthy`.
     ```
 
 - **`5_2_rl_counter_tolerance`**
-  - The model binds the answered challenge into the shared state. The results for
-    this model will be added later.
-    <!-- TODO: 5_2 results -->
+  - The shared state binds each nonce of the prover to the challenge it answered
+    (`<nP, ch>`). Without this, an adversary holding the prover's key could reuse
+    a prover nonce as the response to another challenge, and the verifier would
+    never detect it.
+  - Helper lemmas make the clone-detection proofs terminate. Two of them are
+    hidden in the `verifier_key` lemmas, where they slow the proof down.
 
 - **`5_3_rld_hash`**
   - All 19 lemmas are verified in about 22 s. This count includes the helper
