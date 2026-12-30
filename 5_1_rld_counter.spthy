@@ -12,19 +12,24 @@
  * - P responds to the V's challenges even if their states do not match:
  *   - prev_cP < sent_prev_cP
  *   - prev_cp = sent_prev_cP & prev_nP = sent_prev_nP
+ * - The state also stores the challenge answered with the nonce (cP, nP, ch), so A
+ *   cannot reuse a nonce of P as the response to another challenge
  * 
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
  * - V generates its own key pair (ltkVP, pkVP)
  * - The public keys (pkPV, pkVP) are shared across the network
- * - P and V initialise their states (prev_cP=1, prev_nP='null')
+ * - P and V initialise their states (prev_cP=1, prev_nP='null',
+ *   prev_ch='null')
  * 
  * Protocol:
- * - V generates a challenge ch and sends (prev_cP, prev_nP, ch) to P
- * - P receives the challenge (prev_cP, prev_nP, ch), generates a new nonce nP,
- *   increments its counter, and sends (cP, nP, ch) to V
+ * - V generates a challenge ch and sends (prev_cP, prev_nP, prev_ch, ch) to P
+ * - P receives the challenge (prev_cP, prev_nP, prev_ch, ch), generates a new nonce
+ *   nP, increments its counter, updates its state to (cP, nP, ch), and sends
+ *   (cP, nP, ch) to V
  * - V receives the response (cP, nP, ch) and performs the following checks:
- *   - prev_cP + 1 = cP ==> V authenticates P and updates its state to (cP, nP)
+ *   - prev_cP + 1 = cP ==> V authenticates P and updates its state to
+ *     (cP, nP, ch)
  *   - prev_cP + 1 > cP ==> V detects a cloning
  *   - prev_cP + 1 < cP ==> V detects a response loss
  * 
@@ -77,73 +82,73 @@ rule Register:
     [ Fr(~ltkPV), Fr(~ltkVP),
       Fr(~idP), Fr(~idV), Fr(~inj_n) ]
   --[ Register($P, $V),
-      Init_prev_nP(~idV, 'null') ]->
+      Init_prev_nP(~idV, <'null', 'null'>) ]->
     [ !Binding_PV($P, $V, ~idP, ~idV, pk(~ltkPV), pk(~ltkVP), ~ltkPV),
       !Binding_VP($V, $P, ~idV, ~idP, pk(~ltkVP), pk(~ltkPV), ~ltkVP),
-      St_PV(~idP, $P, $V, %1, 'null'),
-      St_VP(~idV, $V, $P, %1, 'null', ~inj_n, 'challenge_state'),
+      St_PV(~idP, $P, $V, %1, 'null', 'null'),
+      St_VP(~idV, $V, $P, %1, 'null', 'null', ~inj_n, 'challenge_state'),
       // The optimization parameters have been made public to ensure that their
       // secrecy is not relevant to our protocol.
       Out(<pk(~ltkPV), pk(~ltkVP), ~idP, ~idV, ~inj_n>) ]
 
 // V sends a challenge to P.
 rule V_challenge:
-  let m = <'challenge', $V, $P, %prev_cP, prev_nP, ~ch>
+  let m = <'challenge', $V, $P, %prev_cP, prev_nP, prev_ch, ~ch>
       sig = sign(m, ~ltkVP)
   in
-    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, ~inj_n, 'challenge_state'),
+    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ~inj_n, 'challenge_state'),
       !Binding_VP($V, $P, ~idV, ~idP, pkVP, pkPV, ~ltkVP),
       Fr(~ch) ]
-  --[ Challenge($V, $P, %prev_cP, prev_nP, ~ch),
+  --[ Challenge($V, $P, %prev_cP, <prev_nP, prev_ch>, ~ch),
       Injectivity(~idV, ~inj_n, ~ch),
       CounterVP($V, $P, %prev_cP) ]->
-    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, ~ch, 'verify_state'),
+    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ~ch, 'verify_state'),
       Out(<m, sig>) ]
 
 // The challenge times out and V returns to challenge_state.
 rule V_challenge_timeout:
-    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, ~ch, 'verify_state'),
+    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ~ch, 'verify_state'),
       !Binding_VP($V, $P, ~idV, ~idP, pkVP, pkPV, ~ltkVP),
       Fr(~inj_n) ]
-  --[ ChallengeTimeout($V, $P, %prev_cP, prev_nP, ~ch),
+  --[ ChallengeTimeout($V, $P, %prev_cP, <prev_nP, prev_ch>, ~ch),
       Injectivity(~idV, ~ch, ~inj_n),
       CounterVP($V, $P, %prev_cP),
-      Timeout_prev_nP(~idV, prev_nP) ]->
-    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, ~inj_n, 'challenge_state') ]
+      Timeout_prev_nP(~idV, <prev_nP, prev_ch>) ]->
+    [ St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ~inj_n, 'challenge_state') ]
 
 // V's state matches that of P and P sends a response.
 rule P_response_sync:
-  let v_m = <'challenge', $V, $P, %prev_cP, prev_nP, ch>
+  let v_m = <'challenge', $V, $P, %prev_cP, prev_nP, prev_ch, ch>
       %cP = %prev_cP %+ %1
       p_m = <'response', $P, $V, %cP, ~nP, ch>
       p_sig = sign(p_m, ~ltkPV)
   in
     [ In(<v_m, v_sig>),
-      St_PV(~idP, $P, $V, %prev_cP, prev_nP),
+      St_PV(~idP, $P, $V, %prev_cP, prev_nP, prev_ch),
       !Binding_PV($P, $V, ~idP, ~idV, pkPV, pkVP, ~ltkPV),
       Fr(~nP) ]
   --[ Eq(verify(v_sig, v_m, pkVP), true),
       Response($P, $V, %cP, ~nP, ch),
       Sync($P, $V) ]-> 
-    [ St_PV(~idP, $P, $V, %cP, ~nP), 
+    [ St_PV(~idP, $P, $V, %cP, ~nP, ch), 
       Out(<p_m, p_sig>) ]
 
 // V's state has a lower counter than that of P, but P sends the response anyway.
 rule P_response_desync:
-  let v_m = <'challenge', $V, $P, %sent_prev_cP, sent_prev_nP, ch>
+  let v_m = <'challenge', $V, $P, %sent_prev_cP, sent_prev_nP, sent_prev_ch, ch>
       %cP = %prev_cP %+ %1
       p_m = <'response', $P, $V, %cP, ~nP, ch>
       p_sig = sign(p_m, ~ltkPV)
   in
     [ In(<v_m, v_sig>),
-      St_PV(~idP, $P, $V, %prev_cP, prev_nP),
+      St_PV(~idP, $P, $V, %prev_cP, prev_nP, prev_ch),
       !Binding_PV($P, $V, ~idP, ~idV, pkPV, pkVP, ~ltkPV),
       Fr(~nP) ]
   --[ Eq(verify(v_sig, v_m, pkVP), true),
       LessThan(%sent_prev_cP, %prev_cP),
       Response($P, $V, %cP, ~nP, ch),
       Desync($P, $V) ]->
-    [ St_PV(~idP, $P, $V, %cP, ~nP),
+    [ St_PV(~idP, $P, $V, %cP, ~nP, ch),
       Out(<p_m, p_sig>) ]
 
 // V receives P's response and successfully authenticates it.
@@ -152,7 +157,7 @@ rule V_accept:
       %expected_cP = %prev_cP %+ %1
   in
     [ In(<m, sig>),
-      St_VP(~idV, $V, $P, %prev_cP, prev_nP, ch, 'verify_state'),
+      St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ch, 'verify_state'),
       !Binding_VP($V, $P, ~idV, ~idP, pkVP, pkPV, ~ltkVP),
       Fr(~inj_n) ]
   --[ Verify($V, $P, %cP, nP, ch),
@@ -161,8 +166,8 @@ rule V_accept:
       Accept($V, $P),
       Injectivity(~idV, ch, ~inj_n),
       CounterVP($V, $P, %cP),
-      Update_prev_nP(~idV, nP) ]->
-    [ St_VP(~idV, $V, $P, %cP, nP, ~inj_n, 'challenge_state') ]
+      Update_prev_nP(~idV, <nP, ch>) ]->
+    [ St_VP(~idV, $V, $P, %cP, nP, ch, ~inj_n, 'challenge_state') ]
 
 // V receives P's response and detects a clone.
 rule V_detect_cloning:
@@ -170,7 +175,7 @@ rule V_detect_cloning:
       %expected_cP = %prev_cP %+ %1
   in
     [ In(<m, sig>),
-      St_VP(~idV, $V, $P, %prev_cP, prev_nP, ch, 'verify_state'),
+      St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ch, 'verify_state'),
       !Binding_VP($V, $P, ~idV, ~idP, pkVP, pkPV, ~ltkVP) ]
   --[ Verify($V, $P, %cP, nP, ch),
       Eq(verify(sig, m, pkPV), true),
@@ -184,7 +189,7 @@ rule V_detect_response_loss:
       %expected_cP = %prev_cP %+ %1
   in
     [ In(<m, sig>),
-      St_VP(~idV, $V, $P, %prev_cP, prev_nP, ch, 'verify_state'),
+      St_VP(~idV, $V, $P, %prev_cP, prev_nP, prev_ch, ch, 'verify_state'),
       !Binding_VP($V, $P, ~idV, ~idP, pkVP, pkPV, ~ltkVP) ]
   --[ Verify($V, $P, %cP, nP, ch),
       Eq(verify(sig, m, pkPV), true),
@@ -320,6 +325,23 @@ lemma response_loss_detection_soundness:
       Response(p ,v, %cP2, nP2, ch2) @i2 &
       #i1 < #i2 & #i2 < #i3)"
 
+// Helper lemmas for the clone detection lemmas below.
+
+// V can only verify a nonce of P after P has sent it.
+lemma helper_response_before_verify[reuse]:
+  "All p v p2 v2 %cP %cP2 nP ch ch2 #i #j.
+    Response(p, v, %cP, nP, ch) @i & Verify(v2, p2, %cP2, nP, ch2) @j
+    ==> #i < #j"
+
+// V's challenges carry the nonce and challenge of the last response V accepted,
+// unless V is still in its initial state.
+lemma helper_challenge_state[reuse, use_induction]:
+  "All v p %cP n ch0 chs #j.
+    Challenge(v, p, %cP, <n, ch0>, chs) @j
+    ==>
+    (%cP = %1) |
+    (Ex #k. Verify(v, p, %cP, n, ch0) @k & Accept(v, p) @k & #k < #j)"
+
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
@@ -399,6 +421,30 @@ lemma clone_detection_in_compromised_previous_session_prover_key_unreliable[use_
     not(Ex %cP nP ch #j.
       ChallengeTimeout(v, p, %cP, nP, ch) @j &
       #i2 < #j & #j < #i3)
+    ==>
+    (Ex #i1. Response(p, v, %cP1, nP1, ch1) @i1 & #i1 < #i2) |
+    (Ex #i. DetectCloning(v, p) @i) |
+    (Ex #i. Reveal_ltk_VP(v, p) @i)"
+
+
+// Same as the previous lemma, but V accepts P's response in the second session
+// instead of detecting a response loss.
+// Note:
+// - The premises allow only two accepts so that Tamarin terminates. The number of
+//   challenge timeouts is not limited
+// - Before the challenge was bound into the state, the lemma was false (Tamarin finds
+//   a trace with --stop-on-trace=BFS, if the premises also allow only one challenge
+//   timeout). For example:
+//   1. P answers ch1 with counter 2 and nonce nP1, A drops it, V times out
+//   2. A signs a response to ch2 with P's nonce nP1, and V accepts it
+//   3. P and V have the same state, and the next honest session is accepted
+lemma clone_detection_in_compromised_previous_session_prover_key_unreliable_accept[use_induction]:
+  "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
+    Verify(v, p, %cP1, nP1, ch1) @i2 & Accept(v, p) @i2 &
+    Response(p, v, %cP2, nP2, ch2) @i3 &
+    Verify(v, p, %cP2, nP2, ch2) @i4 & Accept(v, p) @i4 &
+    #i2 < #i3 & #i3 < #i4 &
+    (All #i. Accept(v, p) @i ==> #i = #i2 | #i = #i4)
     ==>
     (Ex #i1. Response(p, v, %cP1, nP1, ch1) @i1 & #i1 < #i2) |
     (Ex #i. DetectCloning(v, p) @i) |
