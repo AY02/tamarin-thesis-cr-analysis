@@ -1,8 +1,8 @@
-/* 
- * Protocol:    Response loss detection with hash chain (with double update)
+/*
+ * Protocol:    Response loss detection with hash chain (double update)
  * Modeler:     Alessio Yang
  * Date:        May 2026
- * 
+ *
  * Status:      Complete
  *
  * Notes:
@@ -12,13 +12,14 @@
  * - V can send another challenge after the one already sent
  * - If P receives two challenges consecutively, then it also sends its previous
  *   state along with the response
- * 
+ *
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
  * - V generates its own key pair (ltkVP, pkVP)
  * - The public keys (pkPV, pkVP) are shared across the network
- * - P and V initialise their states (prev_hP='init_hash', prev_nP='null_nP')
- * 
+ * - P and V initialize their states (prev_hP='init_hash', prev_nP='null_nP',
+ *   prev_ch='null_ch')
+ *
  * Protocol:
  * - V generates a challenge ch and sends (prev_hP, prev_nP, ch) to P
  * - P receives the challenge (prev_hP, prev_nP, ch), generates a new nonce nP,
@@ -27,18 +28,18 @@
  * - V receives the response (hP, nP, ch) and checks that h(<prev_hP, ch>) = hP:
  *   - If true, V authenticates P and updates its state to (next_hP, nP)
  *   - Otherwise, V rejects P and detects a cloning
- * - V (prev_prev_hP, prev_prev_nP, prev_ch, ch) receives the response
- *     (hP, nP, ch, prev_hP, prev_nP, prev_ch):
- *   - if h(<h<h<prev_prev_hP, prev_ch>, prev_nP>, ch>) = hP, then V detects a
- *     response loss
- * 
+ * - After a second challenge, V (prev_prev_hP, prev_prev_nP, prev_ch, ch) receives
+ *   the response (hP, nP, ch, prev_hP, prev_nP, prev_ch) and checks that
+ *   h(<h(<h(<prev_prev_hP, prev_ch>), prev_nP>), ch>) = hP:
+ *   - If true, V detects a response loss
+ *
  * Desired security properties:
  * - Prover injective agreement
  * - Clone detection soundness: If V has detected, then either P or V has been
  *   cloned
  * - Clone detection weak completeness: If A clones P and authenticates, and then P
  *   tries to authenticate, then V detects the cloning
- * - Response lost detection soundness: If V has detected a response loss, then P
+ * - Response loss detection soundness: If V has detected a response loss, then P
  *   must have responded at least twice previously
  */
 
@@ -50,9 +51,11 @@ builtins: signing, hashing
 
 heuristic: I
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
+// Whenever Neq(x, y) occurs, x must be different from y.
 restriction Inequality:
   "All x #i. Neq(x, x) @i ==> F"
 
@@ -63,9 +66,9 @@ restriction RegisterOnce:
 
 // Registration:
 // - Both P and V generate their own key pairs
-// - Both P and V initialise their internal states with the same values
+// - Both P and V initialize their internal states with the same values
 // The idP, idV and inj_n nonces are never used in our protocol.
-// They serve solely to optimise Tamarin's performance.
+// They serve solely to optimize Tamarin's performance.
 rule Register:
     [ Fr(~ltkPV), Fr(~ltkVP),
       Fr(~idP), Fr(~idV), Fr(~inj_n) ]
@@ -125,8 +128,8 @@ rule P_response_sync:
     [ St_PV(~idP, next_hP, ~nP, ch),
       Out(<p_m, p_sig>) ]
 
-// P receives two consecutive challenges and sends the response along its previous
-// state to V.
+// P receives two consecutive challenges and sends the response along with its
+// previous state to V.
 rule P_response_history:
   let v_m = <'challenge_retry', $V, $P, prev_prev_hP, prev_prev_nP, prev_ch, ch>
       hP = h(<prev_hP, ch>)
@@ -194,7 +197,7 @@ rule V_detect_response_loss:
       Eq(verify(sig, m, pkPV), true),
       Eq(expected_hP, hP),
       DetectResponseLoss($V, $P) ]->
-    [ /* Perfom recovery */ ]
+    [ /* Perform recovery */ ]
 
 // Cloning P's key.
 rule Reveal_ltk_PV:
@@ -213,12 +216,12 @@ rule Reveal_ltk_VP:
 // the response history rule.
 lemma sources_state_pv[sources]:
   "All idP hP nP #i2.
-   State_Read_PV(idP, hP, nP) @i2
-   ==>
-   (Ex #i1. Init_State_PV(idP, hP, nP) @i1 & #i1 < #i2) |
-   (Ex #i1. State_Write_PV(idP, hP, nP) @i1 & #i1 < #i2)"
+    State_Read_PV(idP, hP, nP) @i2
+    ==>
+    (Ex #i1. Init_State_PV(idP, hP, nP) @i1 & #i1 < #i2) |
+    (Ex #i1. State_Write_PV(idP, hP, nP) @i1 & #i1 < #i2)"
 
-// Between sending a challenge and verifying the response to that specific 
+// Between sending a challenge and verifying the response to that specific
 // challenge, the verifier cannot change its state.
 lemma verifier_injectivity[reuse]:
   "All idV inj_n1 ch inj_n2 n1 n2 #i #i1 #i3.
@@ -238,7 +241,7 @@ lemma executability_honest_single_session:
 // sessions.
 lemma executability_honest_consecutive_sessions:
   exists-trace
-   "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
+  "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
     not(Ex #i. Reveal_ltk_PV(p, v) @i) &
     not(Ex #i. Reveal_ltk_VP(v, p) @i)"
 
@@ -254,7 +257,7 @@ lemma executability_honest_response_loss:
     not(Ex #j. Reveal_ltk_PV(p, v) @j) &
     not(Ex #j. Reveal_ltk_VP(v, p) @j)"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 lemma prover_injective_agreement:
   "All p v hP nP ch #i2.
@@ -266,7 +269,7 @@ lemma prover_injective_agreement:
     not(Ex p_i v_i #i.
       Verify(v_i, p_i, hP, nP, ch) @i & Accept(v_i, p_i) @i & not(#i = #i2))"
 
-// If V has detected, then either P's key or V's key has been cloned (or both have 
+// If V has detected, then either P's key or V's key has been cloned (or both have
 // been cloned).
 lemma clone_detection_soundness:
   "All p v #i2. DetectCloning(v, p) @i2
@@ -283,7 +286,7 @@ lemma response_loss_detection_soundness:
     ==>
     (Ex hP1 nP1 ch1 hP2 nP2 ch2 #i1 #i2.
       Response(p, v, hP1, nP1, ch1) @i1 &
-      Response(p ,v, hP2, nP2, ch2) @i2 &
+      Response(p, v, hP2, nP2, ch2) @i2 &
       #i1 < #i2 & #i2 < #i3)"
 
 // Helper lemmas for the clone detection lemmas below. Without them Tamarin unrolls
@@ -385,7 +388,8 @@ lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_ind
 // forged by A, triggering a detection.
 // Note:
 // - The same property also holds with no premises on the revealed keys and without
-//   Accept(v, p) @i2 (verified separately), which covers all four clone detection lemmas
+//   Accept(v, p) @i2 (verified separately), which covers all four clone detection
+//   lemmas
 // - It requires V to verify the exact response sent by P (hP2, nP2, ch2), so it does
 //   not cover the persistent-forging attack (see 4_5_cd_hash_double_update.spthy)
 // - No lemma in this file proves that persistent forging is the only exception

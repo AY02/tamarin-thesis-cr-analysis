@@ -1,21 +1,21 @@
-/* 
- * Protocol:    Clone detection with counters (verifier authenticated implementation)
+/*
+ * Protocol:    Clone detection with counters (authenticated verifier)
  * Modeler:     Alessio Yang
  * Date:        May 2026
- * 
+ *
  * Status:      Complete
  *
  * Notes:
  * - P = Prover, V = Verifier, A = Adversary
  * - Every message sent by an agent is signed with its secret key
  * - Change in semantics: State of V represents the previous state of P
- * 
+ *
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
  * - V generates its own key pair (ltkVP, pkVP)
  * - The public keys (pkPV, pkVP) are shared across the network
- * - P and V initialise their states (prev_cP=1)
- * 
+ * - P and V initialize their states (prev_cP=1)
+ *
  * Protocol:
  * - V generates a challenge ch and sends (prev_cP, ch) to P
  * - P receives the challenge (prev_cP, ch), increments its counter, and sends
@@ -23,14 +23,14 @@
  * - V receives the response (cP, ch) and checks that prev_cP < cP:
  *   - If true, V authenticates P and updates its state to (cP)
  *   - Otherwise, V rejects P and detects a cloning
- * 
+ *
  * Desired security properties:
  * - Prover injective agreement
  * - Clone detection soundness: If V has detected, then either P or V has been
  *   cloned
  * - Clone detection weak completeness: If A clones P and authenticates, and then P
  *   tries to authenticate, then V detects the cloning
- * 
+ *
  * Resynchronization attack:
  * Description:
  * When V sends a challenge, A responds before P does, with a counter incremented by
@@ -59,12 +59,15 @@ builtins: signing, natural-numbers
 
 heuristic: I
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
+// Whenever LessThan(x, y) occurs, x must be less than y.
 restriction LessThan:
   "All %x %y #i. LessThan(%x, %y) @i ==> %x << %y"
 
+// Whenever GreaterEqualThan(x, y) occurs, x must be greater than or equal to y.
 restriction GreaterEqualThan:
   "All %x %y #i. GreaterEqualThan(%x, %y) @i ==> %y << %x | %x = %y"
 
@@ -75,9 +78,9 @@ restriction RegisterOnce:
 
 // Registration:
 // - Both P and V generate their own key pairs
-// - Both P and V initialise their internal states with the same values
+// - Both P and V initialize their internal states with the same values
 // The idP, idV and inj_n nonces are never used in our protocol.
-// They serve solely to optimise Tamarin's performance.
+// They serve solely to optimize Tamarin's performance.
 rule Register:
     [ Fr(~ltkPV), Fr(~ltkVP),
       Fr(~idP), Fr(~idV), Fr(~inj_n) ]
@@ -180,7 +183,7 @@ lemma verify_monotonicity[reuse, use_induction]:
     Verify(v, p, %cP2, ch2) @i2 & Accept(v, p) @i2 &
     #i1 < #i2 ==> %cP1 << %cP2"
 
-// Between sending a challenge and verifying the response to that specific 
+// Between sending a challenge and verifying the response to that specific
 // challenge, the verifier cannot change its state.
 lemma verifier_injectivity[reuse]:
   "All idV inj_n1 ch inj_n2 n1 n2 #i #i1 #i3.
@@ -200,7 +203,7 @@ lemma executability_honest_single_session:
 // sessions.
 lemma executability_honest_consecutive_sessions:
   exists-trace
-   "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
+  "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
     not(Ex #i. Reveal_ltk_PV(p, v) @i) &
     not(Ex #i. Reveal_ltk_VP(v, p) @i)"
 
@@ -209,7 +212,7 @@ lemma executability_cloning:
   exists-trace
   "Ex v p #i. Detect(v, p) @i"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 lemma prover_injective_agreement:
   "All p v %cP ch #i2.
@@ -221,7 +224,7 @@ lemma prover_injective_agreement:
     not(Ex p_i v_i #i.
       Verify(v_i, p_i, %cP, ch) @i & Accept(v_i, p_i) @i & not(#i = #i2))"
 
-// If V has detected, then either P's key or V's key has been cloned (or both have 
+// If V has detected, then either P's key or V's key has been cloned (or both have
 // been cloned).
 lemma clone_detection_soundness:
   "All p v #i2. Detect(v, p) @i2

@@ -1,21 +1,21 @@
-/* 
- * Protocol:    Clone detection with counters (with prover's nonce)
+/*
+ * Protocol:    Clone detection with counters (prover's nonce)
  * Modeler:     Alessio Yang
  * Date:        May 2026
- * 
+ *
  * Status:      Complete
  *
  * Notes:
  * - P = Prover, V = Verifier, A = Adversary
  * - Every message sent by an agent is signed with its secret key
  * - Change in semantics: State of V represents the previous state of P
- * 
+ *
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
  * - V generates its own key pair (ltkVP, pkVP)
  * - The public keys (pkPV, pkVP) are shared across the network
- * - P and V initialise their states (prev_cP=1, prev_nP='null')
- * 
+ * - P and V initialize their states (prev_cP=1, prev_nP='null')
+ *
  * Protocol:
  * - V generates a challenge ch and sends (prev_cP, prev_nP, ch) to P
  * - P receives the challenge (prev_cP, prev_nP, ch), generates a new nonce nP,
@@ -23,18 +23,18 @@
  * - V receives the response (cP, nP, ch) and checks that prev_cP < cP:
  *   - If true, V authenticates P and updates its state to (cP, nP)
  *   - Otherwise, V rejects P and detects a cloning
- * 
+ *
  * Desired security properties:
  * - Prover injective agreement
  * - Clone detection soundness: If V has detected, then either P or V has been
  *   cloned
  * - Clone detection weak completeness: If A clones P and authenticates, and then P
  *   tries to authenticate, then V detects the cloning
- * 
+ *
  * Resynchronization attack:
  * Description:
- * A deliberately desynchronises P’s counter by sending a fake challenge, and then
- * forges a response, with P’s counter incremented, resetting V’s counter to the 
+ * A deliberately desynchronizes P's counter by sending a fake challenge, and then
+ * forges a response, with P's counter incremented, resetting V's counter to the
  * same value and authenticating successfully.
  * Prerequisites:
  * - P and V start with the same state (cP0, nP0)
@@ -43,15 +43,15 @@
  * 1. V generates ch and sends the challenge (cP0, nP0, ch)
  * 2. P receives the challenge, generates nP1, increments its counter and sends the
  *    response (cP1, nP1, ch) ==> No agreement in the first session
- * 3. A intercepts P’s response and obtains nP1 (A drops the response)
- * 4. A generates ch' and forges a fake challenge (cP1, nP1, ch'), signed with V’s
+ * 3. A intercepts P's response and obtains nP1 (A drops the response)
+ * 4. A generates ch' and forges a fake challenge (cP1, nP1, ch'), signed with V's
  *    key
  * 5. P receives the fake challenge, generates nP2, increments its counter and sends
  *    the response (cP2, nP2, ch') ==> No agreement in the first session
- * 6. A intercepts P’s response and obtains nP2 (A drops the response)
- * 7. A forges a fake response (cP2, nP2, ch), signed with P’s key
+ * 6. A intercepts P's response and obtains nP2 (A drops the response)
+ * 7. A forges a fake response (cP2, nP2, ch), signed with P's key
  * 8. V receives the fake response and accepts it
- * 9. P and V have the same state (cP2, nP2) and the next authentication session 
+ * 9. P and V have the same state (cP2, nP2) and the next authentication session
  *    will proceed successfully without the cloning being detected
  */
 
@@ -63,12 +63,15 @@ builtins: signing, natural-numbers
 
 heuristic: I
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
+// Whenever LessThan(x, y) occurs, x must be less than y.
 restriction LessThan:
   "All %x %y #i. LessThan(%x, %y) @i ==> %x << %y"
 
+// Whenever GreaterEqualThan(x, y) occurs, x must be greater than or equal to y.
 restriction GreaterEqualThan:
   "All %x %y #i. GreaterEqualThan(%x, %y) @i ==> %y << %x | %x = %y"
 
@@ -79,9 +82,9 @@ restriction RegisterOnce:
 
 // Registration:
 // - Both P and V generate their own key pairs
-// - Both P and V initialise their internal states with the same values
+// - Both P and V initialize their internal states with the same values
 // The idP, idV and inj_n nonces are never used in our protocol.
-// They serve solely to optimise Tamarin's performance.
+// They serve solely to optimize Tamarin's performance.
 rule Register:
     [ Fr(~ltkPV), Fr(~ltkVP),
       Fr(~idP), Fr(~idV), Fr(~inj_n) ]
@@ -185,7 +188,7 @@ lemma verify_monotonicity[reuse, use_induction]:
     Verify(v, p, %cP2, nP2, ch2) @i2 & Accept(v, p) @i2 &
     #i1 < #i2 ==> %cP1 << %cP2"
 
-// Between sending a challenge and verifying the response to that specific 
+// Between sending a challenge and verifying the response to that specific
 // challenge, the verifier cannot change its state.
 lemma verifier_injectivity[reuse]:
   "All idV inj_n1 ch inj_n2 n1 n2 #i #i1 #i3.
@@ -205,7 +208,7 @@ lemma executability_honest_single_session:
 // sessions.
 lemma executability_honest_consecutive_sessions:
   exists-trace
-   "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
+  "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
     not(Ex #i. Reveal_ltk_PV(p, v) @i) &
     not(Ex #i. Reveal_ltk_VP(v, p) @i)"
 
@@ -214,7 +217,7 @@ lemma executability_cloning:
   exists-trace
   "Ex v p #i. Detect(v, p) @i"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 lemma prover_injective_agreement:
   "All p v %cP nP ch #i2.
@@ -226,7 +229,7 @@ lemma prover_injective_agreement:
     not(Ex p_i v_i #i.
       Verify(v_i, p_i, %cP, nP, ch) @i & Accept(v_i, p_i) @i & not(#i = #i2))"
 
-// If V has detected, then either P's key or V's key has been cloned (or both have 
+// If V has detected, then either P's key or V's key has been cloned (or both have
 // been cloned).
 lemma clone_detection_soundness:
   "All p v #i2. Detect(v, p) @i2
@@ -267,7 +270,7 @@ lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
-// False: A can resynchronize the counters if it clone both the V and P keys.
+// False: A can resynchronize the counters if it clones both the V and P keys.
 lemma clone_detection_in_compromised_previous_session_both_keys[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
@@ -282,7 +285,8 @@ lemma clone_detection_in_compromised_previous_session_both_keys[use_induction]:
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: There is no strong agreement in the first session.
-// False: A can still resynchronize the counters by forcing an intermediate authentication.
+// False: A can still resynchronize the counters by forcing an intermediate
+// authentication.
 lemma clone_detection_in_compromised_previous_session_both_keys_weak_agreement[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &

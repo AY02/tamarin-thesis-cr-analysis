@@ -1,16 +1,31 @@
-/* 
+/*
  * Protocol:    Simple ping-pong protocol
  * Modeler:     Alessio Yang
  * Date:        April 2026
- * 
+ *
  * Status:      Complete
- * 
- * Client C wants to verify the reachability of server S. To achieve this, C sends a
- * fresh nonce to S. S digitally signs the nonce and sends the signature back to C.
- * Finally, C verifies the signature to ensure it genuinely originated from S.
- * Digital signatures are employed to prevent an adversary from impersonating S and
- * tricking the client into believing that S has responded when, in fact, the
- * response was forged.
+ *
+ * Notes:
+ * - C = Client, S = Server, A = Adversary
+ * - C wants to verify the reachability of S
+ * - S signs its messages, so that A cannot impersonate S and trick C into believing
+ *   that S has responded
+ *
+ * Registration:
+ * - S generates its own key pair (ltkS, pkS)
+ * - The public key (pkS) is shared across the network
+ *
+ * Protocol:
+ * - C generates a fresh nonce nC and sends (nC) to S
+ * - S receives the ping (nC), signs <S, nC> and sends (nC, sig) to C
+ * - C receives the pong (nC, sig) and checks that verify(sig, <S, nC>, pkS) = true:
+ *   - If true, C has verified the reachability of S
+ *   - Otherwise, C rejects the pong
+ *
+ * Desired security properties:
+ * - Secrecy of S's key
+ * - Server injective agreement: If C has verified S, then S must have previously
+ *   sent a pong with the same nonce, which must be used only once
  */
 
 
@@ -19,11 +34,11 @@ begin
 
 builtins: signing
 
-// Whenever the action fact Eq(x, y) is used, then x must equal y.
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
-// The same server can register a key at most once.
+// A server may register no more than one key.
 restriction RegisterOnce:
   "All s ltk1 ltk2 #i #j.
     Register(s, ltk1) @i &

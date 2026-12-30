@@ -1,42 +1,49 @@
-/* 
+/*
  * Protocol:    Cross-session attack in CRAM protocol
  * Modeler:     Alessio Yang
  * Date:        April 2026
- * 
+ *
  * Status:      Complete
- * 
+ *
  * Notes:
  * - P = Prover, V = Verifier, A = Adversary
  * - There are multiple verifiers V
  * - There are multiple provers P
  * - A prover uses a single key pair to authenticate to all verifiers it registers
  *   with
- * 
+ *
  * Init:
  * - P generates its own key pair (ltkP, pkP)
- * 
+ *
  * Registration:
- * - P's public key is shared with V
- * 
+ * - The public key (pkP) is shared with V
+ *
  * Protocol:
  * - V generates a challenge ch and sends (ch) to P
- * - P receives the challenge (ch), signs it and sends (ch, sig) to V
- * - V receives the response (ch, sig) and checks that the signature is valid:
- *   - If verify(sig, ch, pkPV) = true, V authenticates P
+ * - P receives the challenge (ch), signs ch and sends (ch, sig) to V
+ * - V receives the response (ch, sig) and checks that
+ *   verify(sig, ch, pkP) = true:
+ *   - If true, V authenticates P
  *   - Otherwise, V rejects P
- * 
+ *
  * Desired security properties:
- * - Prover injective agreement: if V has accepted P, then P must have previously
+ * - Prover injective agreement: If V has accepted P, then P must have previously
  *   generated the response correlated to the same challenge, which must be used only
- *   once.
- * 
+ *   once
+ *
  * Cross-session attack:
- * - V sends a challenge to P, but it is intercepted by A
- * - A, impersonating a legitimate verifier V' different than V, forwards the
- *   intercepted challenge to P
- * - P believes it is communicating with V' and sends a response to A
- * - A authenticates to V using the received response
- * 
+ * Description:
+ * A relays V's challenge to P while impersonating another verifier V', and then uses
+ * P's response to authenticate to V.
+ * Prerequisites:
+ * - P is registered with both V and V'
+ * Attack trace:
+ * 1. V generates ch and sends the challenge (ch) to P
+ * 2. A intercepts V's challenge and obtains ch
+ * 3. A, impersonating V', forwards the challenge to P
+ * 4. P believes it is communicating with V' and sends the response (ch, sig) to A
+ * 5. A authenticates to V using the received response
+ *
  * Solution 1 (2_2_csa_verifier_identity_binding.spthy):
  * - The prover includes the verifier identity in the signature
  *
@@ -50,14 +57,15 @@ begin
 
 builtins: signing
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
-// Each prover can have only one key pair.
+// A prover may generate no more than one key pair.
 restriction GenerateOnce:
   "All p #i #j. Generate(p) @i & Generate(p) @j ==> #i = #j"
 
-// Each prover can register with a verifier only once.
+// A prover may register with the same verifier no more than once.
 restriction RegisterOnce:
   "All p v #i #j. Register(p, v) @i & Register(p, v) @j ==> #i = #j"
 
@@ -87,10 +95,10 @@ rule Challenge:
 // P receives the challenge and sends the response to V.
 rule Response:
     [ In(<$V, $P, ch>),
-      !Ltk($P, ltkP),
+      !Ltk($P, ~ltkP),
       !Binding($V, $P, pkP) ]
   --[ Response($P, $V, ch) ]->
-    [ Out(<$P, $V, ch, sign(ch, ltkP)>) ]
+    [ Out(<$P, $V, ch, sign(ch, ~ltkP)>) ]
 
 // V receives P's response and successfully authenticates it.
 rule Verify:
@@ -103,9 +111,9 @@ rule Verify:
 
 // Revealing P's key.
 rule Reveal_ltk:
-    [ !Ltk($P, ltkP) ]
+    [ !Ltk($P, ~ltkP) ]
   --[ Reveal_ltk($P) ]->
-    [ Out(ltkP) ]
+    [ Out(~ltkP) ]
 
 
 // Verify the correctness of the protocol for a single authentication session.
@@ -124,7 +132,7 @@ lemma executability_honest_consecutive_sessions:
     #i1 < #i2 &
     not(Ex #i. Reveal_ltk(p) @i)"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 // False: P responds to A impersonating a legitimate verifier, but it is V who
 // accepts.
@@ -134,7 +142,7 @@ lemma prover_injective_agreement:
     not(Ex #i. Reveal_ltk(p) @i)
     ==>
     (Ex #i1. Response(p, v, ch) @i1 & #i1 < #i2) &
-    not(Ex p_j v_j #j. Accept(v_j, p_j, ch) @j & not(#j = #i2))"
+    not(Ex p_i v_i #i. Accept(v_i, p_i, ch) @i & not(#i = #i2))"
 
 
 end

@@ -1,10 +1,10 @@
-/* 
+/*
  * Protocol:    Signature-based challenge-response protocol
  * Modeler:     Alessio Yang
  * Date:        April 2026
- * 
+ *
  * Status:      Complete
- * 
+ *
  * Notes:
  * - P = Prover, V = Verifier, A = Adversary
  * - There is a single verifier 'V'
@@ -12,22 +12,23 @@
  * - We are not concerned with how the public key is shared
  * - Challenges sent to P are not authenticated
  * - Both P and 'V' use the same digital signature scheme
- * 
+ *
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
- * - The public key is shared with 'V'
- * 
+ * - The public key (pkPV) is shared with 'V'
+ *
  * Protocol:
  * - 'V' generates a challenge ch and sends (ch) to P
- * - P receives the challenge (ch), signs it and sends (ch, sig) to 'V'
- * - 'V' receives the response (ch, sig) and checks that the signature is valid:
- *   - If verify(sig, ch, pkPV) = true, 'V' authenticates P
+ * - P receives the challenge (ch), signs ch and sends (ch, sig) to 'V'
+ * - 'V' receives the response (ch, sig) and checks that
+ *   verify(sig, ch, pkPV) = true:
+ *   - If true, 'V' authenticates P
  *   - Otherwise, 'V' rejects P
- * 
+ *
  * Desired security properties:
- * - Prover injective agreement: if 'V' has accepted P, then P must have previously
+ * - Prover injective agreement: If 'V' has accepted P, then P must have previously
  *   generated the response correlated to the same challenge, which must be used only
- *   once.
+ *   once
  */
 
 
@@ -36,6 +37,7 @@ begin
 
 builtins: signing
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
@@ -101,7 +103,7 @@ lemma executability_honest_consecutive_sessions:
     #i1 < #i2 &
     not(Ex #i. Reveal_ltk(p, v) @i)"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 lemma prover_injective_agreement:
   "All p v ch #i2.
@@ -111,7 +113,7 @@ lemma prover_injective_agreement:
     (Ex #i1. Response(p, v, ch) @i1 & #i1 < #i2) &
     not(Ex p_i v_i #i. Accept(v_i, p_i, ch) @i & not(#i = #i2))"
 
-// If P has responded to a challenge, then V have sent it.
+// If P has responded to a challenge, then V must have previously sent it.
 // False: The challenge is not authenticated and the adversary can forge it.
 lemma responds_only_if_challenged:
   "All p v ch #i2.

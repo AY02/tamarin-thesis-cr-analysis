@@ -1,8 +1,8 @@
-/* 
- * Protocol:    Clone detection with counters (verifier unauthenticated)
+/*
+ * Protocol:    Clone detection with counters (unauthenticated verifier)
  * Modeler:     Alessio Yang
  * Date:        May 2026
- * 
+ *
  * Status:      Complete
  *
  * Notes:
@@ -10,12 +10,12 @@
  * - Every message sent by P is signed with its secret key
  * - Change in semantics: State of V represents the previous state of P
  * - V's messages are not authenticated
- * 
+ *
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
- * - The public key is shared across the network
- * - P and V initialise their states (prev_cP=1)
- * 
+ * - The public key (pkPV) is shared across the network
+ * - P and V initialize their states (prev_cP=1)
+ *
  * Protocol:
  * - V generates a challenge ch and sends (prev_cP, ch) to P
  * - P receives the challenge (prev_cP, ch), increments its counter, and sends
@@ -23,13 +23,13 @@
  * - V receives the response (cP, ch) and checks that prev_cP < cP:
  *   - If true, V authenticates P and updates its state to (cP)
  *   - Otherwise, V rejects P and detects a cloning
- * 
+ *
  * Desired security properties:
  * - Prover injective agreement
  * - Clone detection soundness: If V has detected, then P has been cloned
  * - Clone detection weak completeness: If A clones P and authenticates, and then P
  *   tries to authenticate, then V detects the cloning
- * 
+ *
  * Resynchronization attack:
  * Description:
  * When V sends a challenge, A responds on behalf of P. A then sends a fake challenge
@@ -58,12 +58,15 @@ builtins: signing, natural-numbers
 
 heuristic: I
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
+// Whenever LessThan(x, y) occurs, x must be less than y.
 restriction LessThan:
   "All %x %y #i. LessThan(%x, %y) @i ==> %x << %y"
 
+// Whenever GreaterEqualThan(x, y) occurs, x must be greater than or equal to y.
 restriction GreaterEqualThan:
   "All %x %y #i. GreaterEqualThan(%x, %y) @i ==> %y << %x | %x = %y"
 
@@ -74,9 +77,9 @@ restriction RegisterOnce:
 
 // Registration:
 // - P generates its own key pair
-// - Both P and V initialise their internal states with the same values
+// - Both P and V initialize their internal states with the same values
 // The idP, idV and inj_n nonces are never used in our protocol.
-// They serve solely to optimise Tamarin's performance.
+// They serve solely to optimize Tamarin's performance.
 rule Register:
     [ Fr(~ltkPV),
       Fr(~idP), Fr(~idV), Fr(~inj_n) ]
@@ -171,7 +174,7 @@ lemma verify_monotonicity[reuse, use_induction]:
     Verify(v, p, %cP2, ch2) @i2 & Accept(v, p) @i2 &
     #i1 < #i2 ==> %cP1 << %cP2"
 
-// Between sending a challenge and verifying the response to that specific 
+// Between sending a challenge and verifying the response to that specific
 // challenge, the verifier cannot change its state.
 lemma verifier_injectivity[reuse]:
   "All idV inj_n1 ch inj_n2 n1 n2 #i #i1 #i3.
@@ -189,7 +192,7 @@ lemma executability_honest_single_session:
     // without problems).
     // It limits the number of responses in the trace to 1.
     (All cP1 ch1 cP2 ch2 #j1 #j2.
-      Response(p, v, cP1, ch1) @j1 & 
+      Response(p, v, cP1, ch1) @j1 &
       Response(p, v, cP2, ch2) @j2
       ==> #j1 = #j2)"
 
@@ -197,14 +200,14 @@ lemma executability_honest_single_session:
 // sessions.
 lemma executability_honest_consecutive_sessions:
   exists-trace
-   "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
+  "Ex p v #i1 #i2. Accept(v, p) @i1 & Accept(v, p) @i2 & #i1 < #i2 &
     not(Ex #i. Reveal_ltk_PV(p, v) @i) &
     // The following implication is just to make the graph cleaner (it can be removed
     // without problems).
     // It limits the number of responses in the trace to 2.
     (All cP1 ch1 cP2 ch2 cP3 ch3 #j1 #j2 #j3.
-      Response(p, v, cP1, ch1) @j1 & 
-      Response(p, v, cP2, ch2) @j2 & 
+      Response(p, v, cP1, ch1) @j1 &
+      Response(p, v, cP2, ch2) @j2 &
       Response(p, v, cP3, ch3) @j3
       ==> #j1 = #j2 | #j1 = #j3 | #j2 = #j3)"
 
@@ -213,7 +216,7 @@ lemma executability_cloning:
   exists-trace
   "Ex v p #i. Detect(v, p) @i"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 lemma prover_injective_agreement:
   "All p v %cP ch #i2.
@@ -244,8 +247,8 @@ lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
     // without problems).
     // It limits the number of responses in the trace to 2.
     (All cP1 ch1 cP2 ch2 cP3 ch3 #j1 #j2 #j3.
-      Response(p, v, cP1, ch1) @j1 & 
-      Response(p, v, cP2, ch2) @j2 & 
+      Response(p, v, cP1, ch1) @j1 &
+      Response(p, v, cP2, ch2) @j2 &
       Response(p, v, cP3, ch3) @j3
       ==> #j1 = #j2 | #j1 = #j3 | #j2 = #j3)
     ==>

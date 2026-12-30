@@ -1,35 +1,35 @@
-/* 
+/*
  * Protocol:    Verifier identity binding CRAM protocol
  * Modeler:     Alessio Yang
  * Date:        April 2026
- * 
+ *
  * Status:      Complete
- * 
+ *
  * Notes:
  * - P = Prover, V = Verifier, A = Adversary
  * - There are multiple verifiers V
  * - There are multiple provers P
  * - A prover uses a single key pair to authenticate to all verifiers it registers
  *   with
- * 
+ *
  * Init:
  * - P generates its own key pair (ltkP, pkP)
- * 
+ *
  * Registration:
- * - P's public key is shared with V
- * 
+ * - The public key (pkP) is shared with V
+ *
  * Protocol:
- * - V generates a challenge ch and sends it to P
- * - P receives ch, computes the response sig = sign(<V, ch>, ltkP), and sends it to
- *   V
- * - V verifies the signature verify(sig, <V, ch>, pkP):
- *   - If true, it authenticates P
- *   - Otherwise, it rejects it
- * 
+ * - V generates a challenge ch and sends (ch) to P
+ * - P receives the challenge (ch), signs <V, ch> and sends (ch, sig) to V
+ * - V receives the response (ch, sig) and checks that
+ *   verify(sig, <V, ch>, pkP) = true:
+ *   - If true, V authenticates P
+ *   - Otherwise, V rejects P
+ *
  * Desired security properties:
- * - Prover injective agreement: if V has accepted P, then P must have previously
+ * - Prover injective agreement: If V has accepted P, then P must have previously
  *   generated the response correlated to the same challenge, which must be used only
- *   once.
+ *   once
  */
 
 
@@ -38,14 +38,15 @@ begin
 
 builtins: signing
 
+// Whenever Eq(x, y) occurs, x must be equal to y.
 restriction Equality:
   "All x y #i. Eq(x, y) @i ==> x = y"
 
-// Each prover can have only one key pair.
+// A prover may generate no more than one key pair.
 restriction GenerateOnce:
   "All p #i #j. Generate(p) @i & Generate(p) @j ==> #i = #j"
 
-// Each prover can register with a verifier only once.
+// A prover may register with the same verifier no more than once.
 restriction RegisterOnce:
   "All p v #i #j. Register(p, v) @i & Register(p, v) @j ==> #i = #j"
 
@@ -75,10 +76,10 @@ rule Challenge:
 // P receives the challenge and sends the response to V.
 rule Response:
     [ In(<$V, $P, ch>),
-      !Ltk($P, ltkP),
+      !Ltk($P, ~ltkP),
       !Binding($V, $P, pkP) ]
   --[ Response($P, $V, ch) ]->
-    [ Out(<$P, $V, ch, sign(<$V, ch>, ltkP)>) ]
+    [ Out(<$P, $V, ch, sign(<$V, ch>, ~ltkP)>) ]
 
 // V receives P's response and successfully authenticates it.
 rule Verify:
@@ -91,9 +92,9 @@ rule Verify:
 
 // Revealing P's key.
 rule Reveal_ltk:
-    [ !Ltk($P, ltkP) ]
+    [ !Ltk($P, ~ltkP) ]
   --[ Reveal_ltk($P) ]->
-    [ Out(ltkP) ]
+    [ Out(~ltkP) ]
 
 
 // Verify the correctness of the protocol for a single authentication session.
@@ -112,15 +113,15 @@ lemma executability_honest_consecutive_sessions:
     #i1 < #i2 &
     not(Ex #i. Reveal_ltk(p) @i)"
 
-// If V has authenticated P, then P must have sent a response previously, and their 
+// If V has authenticated P, then P must have sent a response previously, and their
 // state must never have been used in other authentication sessions.
 lemma prover_injective_agreement:
-  "All p v v_ch #i2.
-    Accept(v, p, v_ch) @i2 &
+  "All p v ch #i2.
+    Accept(v, p, ch) @i2 &
     not(Ex #i. Reveal_ltk(p) @i)
     ==>
-    (Ex #i1. Response(p, v, v_ch) @i1 & #i1 < #i2) &
-    not(Ex p_j v_j #j. Accept(v_j, p_j, v_ch) @j & not(#j = #i2))"
+    (Ex #i1. Response(p, v, ch) @i1 & #i1 < #i2) &
+    not(Ex p_i v_i #i. Accept(v_i, p_i, ch) @i & not(#i = #i2))"
 
 
 end
