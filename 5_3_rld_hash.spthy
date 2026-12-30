@@ -383,6 +383,16 @@ lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_ind
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
+// Note:
+// - The same property also holds with no premises on the revealed keys and without
+//   Accept(v, p) @i2 (verified separately), which covers all four clone detection lemmas
+// - It requires V to verify the exact response sent by P (hP2, nP2, ch2), so it does
+//   not cover the persistent-forging attack (see 4_5_cd_hash_double_update.spthy)
+// - No lemma in this file proves that persistent forging is the only exception
+// - The model allows one challenge retry per session, and V stops after detecting a
+//   response loss: multiple losses and recovery are not covered
+// - "Derivation checks timed out" on a busy machine is harmless: rerun the file or
+//   raise --derivcheck-timeout
 lemma clone_detection_in_compromised_previous_session_both_keys_unreliable[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i2 #i3 #i4.
     (Ex #i. Reveal_ltk_PV(p, v) @i) &
