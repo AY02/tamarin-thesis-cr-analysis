@@ -15,15 +15,16 @@
  * Registration:
  * - P generates its own key pair (ltkPV, pkPV)
  * - The public key pkPV is shared across the network
- * - P and V initialise their states (prev_hP=~init, prev_nP='null')
+ * - P and V initialise their states (prev_hP=~init). P also stores its last nonce
+ *   (prev_nP='null')
  * 
  * Protocol:
- * - V generates a challenge ch and sends (prev_hP, prev_nP, ch) to P
- * - P receives the challenge (prev_hP, prev_nP, ch), generates a new nonce nP,
+ * - V generates a challenge ch and sends (prev_hP, ch) to P
+ * - P receives the challenge (prev_hP, ch), generates a new nonce nP,
  *   updates its hash chain to next_hP, and sends (hP, nP, ch) to V
  *   (hP = h(<prev_hP, ch>), next_hP = h(<hP, nP>))
  * - V receives the response (hP, nP, ch) and checks that h(<prev_hP, ch>) = hP:
- *   - If true, V authenticates P and updates its state to (next_hP, nP)
+ *   - If true, V authenticates P and updates its state to next_hP
  *   - Otherwise, V rejects P and detects a cloning
  * 
  * Desired security properties:
