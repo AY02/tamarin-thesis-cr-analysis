@@ -3,7 +3,7 @@
  * Modeler:     Alessio Yang
  * Date:        May 2026
  * 
- * Status:      Incomplete (The premises of the last lemma are too restrictive)
+ * Status:      Complete
  *
  * Notes:
  * - P = Prover, V = Verifier, A = Adversary
@@ -12,6 +12,8 @@
  * - P responds to the V's challenges even if their states do not match:
  *   - prev_cP = sent_prev_cP + 1
  *   - prev_cp = sent_prev_cP & prev_nP = sent_prev_nP
+ * - The stored nonce is bound to the challenge it answered (<nP, ch>), so A cannot
+ *   reuse a nonce of P as the response to another challenge
  * - In our protocol, response loss detection is impossible in an honest trace.
  *   Therefore, the rules and lemmas related to response loss detection have been
  *   commented on.
@@ -25,9 +27,11 @@
  * Protocol:
  * - V generates a challenge ch and sends (prev_cP, prev_nP, ch) to P
  * - P receives the challenge (prev_cP, prev_nP, ch), generates a new nonce nP,
- *   increments its counter, and sends (cP, nP, ch) to V
+ *   increments its counter, updates its state to (cP, <nP, ch>), and sends
+ *   (cP, nP, ch) to V
  * - V receives the response (cP, nP, ch) and performs the following checks:
- *   - prev_cP + 1 = cP ==> V authenticates P and updates its state to (cP, nP)
+ *   - prev_cP + 1 = cP ==> V authenticates P and updates its state to
+ *     (cP, <nP, ch>)
  *   - prev_cP + 1 > cP ==> V detects a cloning
  * 
  * Desired security properties:
@@ -116,7 +120,7 @@ rule P_response_sync:
   --[ Eq(verify(v_sig, v_m, pkVP), true),
       Response($P, $V, %cP, ~nP, ch),
       Sync($P, $V) ]-> 
-    [ St_PV(~idP, $P, $V, %cP, ~nP), 
+    [ St_PV(~idP, $P, $V, %cP, <~nP, ch>), 
       Out(<p_m, p_sig>) ]
 
 // V's state has a lower counter than that of P exatbly by one, but P sends the
@@ -135,7 +139,7 @@ rule P_response_desync:
       Eq(%cP, %prev_cP),
       Response($P, $V, %cP, ~nP, ch),
       Desync($P, $V) ]->
-    [ St_PV(~idP, $P, $V, %cP, ~nP),
+    [ St_PV(~idP, $P, $V, %cP, <~nP, ch>),
       Out(<p_m, p_sig>) ]
 
 // V receives P's response and successfully authenticates it.
@@ -153,8 +157,8 @@ rule V_accept:
       Accept($V, $P),
       Injectivity(~idV, ch, ~inj_n),
       CounterVP($V, $P, %cP),
-      Update_prev_nP(~idV, nP) ]->
-    [ St_VP(~idV, $V, $P, %cP, nP, ~inj_n, 'challenge_state') ]
+      Update_prev_nP(~idV, <nP, ch>) ]->
+    [ St_VP(~idV, $V, $P, %cP, <nP, ch>, ~inj_n, 'challenge_state') ]
 
 // V receives P's response and detects a clone.
 rule V_detect_cloning:
@@ -320,11 +324,45 @@ lemma response_loss_detection_soundness:
       #i1 < #i2 & #i2 < #i3)"
 */
 
+// Helper lemmas for the clone detection lemmas below: they split the infinite
+// chains of desync responses that P can produce.
+
+// V can only verify a nonce of P after P has sent it.
+lemma helper_response_before_verify[reuse]:
+  "All p v p2 v2 %cP %cP2 nP ch ch2 #i #j.
+    Response(p, v, %cP, nP, ch) @i & Verify(v2, p2, %cP2, nP, ch2) @j
+    ==> #i < #j"
+
+// V's challenges carry the nonce and challenge of the last response V accepted.
+lemma helper_challenge_state[reuse, use_induction]:
+  "All v p %cP n ch0 chs #j.
+    Challenge(v, p, %cP, <n, ch0>, chs) @j
+    ==> Ex #k. Verify(v, p, %cP, n, ch0) @k & Accept(v, p) @k & #k < #j"
+
+// A desync response of P repeats the counter of an earlier sync response.
+lemma helper_desync_after_sync[reuse, use_induction]:
+  "All p v %cP nP ch #i.
+    Response(p, v, %cP, nP, ch) @i & Desync(p, v) @i
+    ==> Ex n0 ch0 #k. Response(p, v, %cP, n0, ch0) @k & Sync(p, v) @k & #k < #i"
+
+// A sync response of P extends a state that V accepted from P.
+lemma helper_sync_step[reuse]:
+  "All p v %cP nP ch #i.
+    Response(p, v, %cP %+ %1, nP, ch) @i & Sync(p, v) @i
+    ==>
+    (%cP = %1) |
+    (Ex n ch0 #k #j.
+      Response(p, v, %cP, n, ch0) @k &
+      Verify(v, p, %cP, n, ch0) @j & Accept(v, p) @j & #j < #i) |
+    (Ex #r. Reveal_ltk_VP(v, p) @r)"
+
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: P's key is not clonable.
-lemma clone_detection_in_compromised_previous_session_verifier_key_reliable[use_induction]:
+// Note: The helper lemmas on P's responses are hidden, as they slow down this proof.
+lemma clone_detection_in_compromised_previous_session_verifier_key_reliable[use_induction,
+  hide_lemma=helper_desync_after_sync, hide_lemma=helper_sync_step]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 &
@@ -343,6 +381,7 @@ lemma clone_detection_in_compromised_previous_session_verifier_key_reliable[use_
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
 // Note: It takes a few minutes to prove it (MacBook Air M1 8GB RAM)
+// About 3 minutes with Tamarin 1.12.0 on a ThinkPad T16 Gen 4.
 lemma clone_detection_in_compromised_previous_session_prover_key_reliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
@@ -378,7 +417,9 @@ lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_ind
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: P's key is not clonable.
-lemma clone_detection_in_compromised_previous_session_verifier_key_unreliable[use_induction]:
+// Note: The helper lemmas on P's responses are hidden, as they slow down this proof.
+lemma clone_detection_in_compromised_previous_session_verifier_key_unreliable[use_induction,
+  hide_lemma=helper_desync_after_sync, hide_lemma=helper_sync_step]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 &
@@ -394,14 +435,17 @@ lemma clone_detection_in_compromised_previous_session_verifier_key_unreliable[us
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
 // Note:
-// - The lemma has intentionally more restrictive constraints to make it easier to
-//   find the counterexample
-// - The assumptions are too restrictive, we need a way to prevent infinite chains of
-//   challenge -> timeout and response -> verify
-// - Open: no proof and no counterexample found, so its truth is still unknown
-// - Does not terminate within 50 seconds with the heuristics s, S, C and I, nor
-//   within 110 seconds with --stop-on-trace=SEQDFS
-// - Possible next step: helper lemmas, as done in 5_3_rld_hash.spthy
+// - The premises are restrictive (one challenge timeout, two accepts) so that Tamarin
+//   terminates
+// - Proved in about 2 seconds thanks to the helper lemmas above
+// - Before the challenge was bound into the state, the lemma was false (Tamarin finds
+//   the trace with --stop-on-trace=BFS):
+//   1. P answers chx with counter 2 and nonce nP1, A drops it, V times out
+//   2. A signs a response to ch1 with P's nonce nP1, and V accepts it
+//   3. P answers ch2 in sync with counter 3, and A drops it
+//   4. A replays ch2, P answers it again in desync, and V accepts it undetected
+// - The NoReplayChallenge restriction blocked step 4 only; binding the challenge
+//   into the state blocks step 2, so the restriction is no longer needed
 lemma clone_detection_in_compromised_previous_session_prover_key_unreliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 & Accept(v, p) @i2 &
@@ -421,5 +465,24 @@ lemma clone_detection_in_compromised_previous_session_prover_key_unreliable[use_
     (Ex #i. DetectCloning(v, p) @i) |
     (Ex #i. Reveal_ltk_VP(v, p) @i)"
 
+// Same as the previous lemma, but P's response in the second session can be either
+// in sync or in desync.
+// Note: Before the challenge was bound into the state, this lemma was false: steps 1-2
+// of the previous attack are enough if P's next response is in sync.
+lemma clone_detection_in_compromised_previous_session_prover_key_unreliable_any_response[use_induction]:
+  "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
+    Verify(v, p, %cP1, nP1, ch1) @i2 & Accept(v, p) @i2 &
+    Response(p, v, %cP2, nP2, ch2) @i3 &
+    Verify(v, p, %cP2, nP2, ch2) @i4 & Accept(v, p) @i4 &
+    #i2 < #i3 & #i3 < #i4 &
+    (All %cP_i nP_i ch_i %cP_j nP_j ch_j #i #j.
+      ChallengeTimeout(v, p, %cP_i, nP_i, ch_i) @i &
+      ChallengeTimeout(v, p, %cP_j, nP_j, ch_j) @j
+      ==> #i = #j) &
+    (All #i. Accept(v, p) @i ==> #i = #i2 | #i = #i4)
+    ==>
+    (Ex #i1. Response(p, v, %cP1, nP1, ch1) @i1 & #i1 < #i2) |
+    (Ex #i. DetectCloning(v, p) @i) |
+    (Ex #i. Reveal_ltk_VP(v, p) @i)"
 
 end
