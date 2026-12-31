@@ -17,6 +17,15 @@ chains, then response-loss handling. It ends at the "ideal" double-update
 hash-chain protocol (`5_3_rld_hash.spthy`). Each step explains why the next
 mechanism is needed.
 
+## Thesis
+
+The `thesis/` folder contains two versions of the thesis:
+
+- [`Alessio_Yang___Thesis_updated.pdf`](thesis/Alessio_Yang___Thesis_updated.pdf):
+  the updated version. The section numbers in this README refer to it.
+- [`Alessio_Yang___Thesis_original.pdf`](thesis/Alessio_Yang___Thesis_original.pdf):
+  the original version, before the final revision.
+
 ## Requirements
 
 - [Tamarin Prover](https://tamarin-prover.com) 1.12.0
@@ -120,6 +129,7 @@ The "Results" column gives the lemmas verified / falsified with Tamarin 1.12.0.
 ```
 .
 ├── 0_*.spthy … 5_3_*.spthy      models used for the thesis results (table above)
+├── thesis/                      the thesis in PDF, original and updated versions
 ├── images/                      Tamarin graphs used as figures in the thesis
 ├── old/                         older versions of the models (not part of the results)
 └── not_significant/             side experiments (not part of the results)
