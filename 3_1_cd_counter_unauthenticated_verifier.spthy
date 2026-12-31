@@ -228,7 +228,7 @@ lemma prover_injective_agreement:
       Verify(v_i, p_i, %cP, ch) @i & Accept(v_i, p_i) @i & not(#i = #i2))"
 
 // If V has detected, then P's key has been cloned.
-lemma clone_detection_soundness:
+lemma cd_soundness:
   "All p v #i2. Detect(v, p) @i2
     ==>
     (Ex #i1. Reveal_ltk_PV(p, v) @i1 & #i1 < #i2)"
@@ -237,7 +237,7 @@ lemma clone_detection_soundness:
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // False: A sends fake challenges to P to resynchronize its counter.
-lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key[use_induction]:
   "All p v %cP1 ch1 %cP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, ch1) @i2 &
     Response(p, v, %cP2, ch2) @i3 &

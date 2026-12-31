@@ -308,7 +308,7 @@ lemma prover_injective_agreement:
 
 // If V has detected a cloning, then either P's key or V's key has been cloned (or
 // both have been cloned).
-lemma clone_detection_soundness:
+lemma cd_soundness:
   "All p v #i2. DetectCloning(v, p) @i2
     ==>
     (Ex #i1. Reveal_ltk_PV(p, v) @i1 & #i1 < #i2) |
@@ -316,7 +316,7 @@ lemma clone_detection_soundness:
 
 // If V has detected a response loss, then P must have responded at least twice
 // previously.
-lemma response_loss_detection_soundness:
+lemma rld_soundness:
   "All p v #i3. DetectResponseLoss(v, p) @i3 &
     not(Ex #i. Reveal_ltk_PV(p, v) @i & #i < #i3) &
     not(Ex #i. Reveal_ltk_VP(v, p) @i & #i < #i3)
@@ -347,7 +347,7 @@ lemma helper_challenge_state[reuse, use_induction]:
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: P's key is not clonable.
-lemma clone_detection_in_compromised_previous_session_verifier_key_reliable[use_induction]:
+lemma cd_in_compromised_previous_session_verifier_key_reliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 &
@@ -367,7 +367,7 @@ lemma clone_detection_in_compromised_previous_session_verifier_key_reliable[use_
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
 // Note: Proved in less than a minute.
-lemma clone_detection_in_compromised_previous_session_prover_key_reliable[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key_reliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 &
@@ -386,7 +386,7 @@ lemma clone_detection_in_compromised_previous_session_prover_key_reliable[use_in
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // False: A can resynchronize the counters if it clones both the V and P keys.
-lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_induction]:
+lemma cd_in_compromised_previous_session_both_keys_reliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 &
@@ -413,7 +413,7 @@ lemma clone_detection_in_compromised_previous_session_both_keys_reliable[use_ind
 //   tamarin-prover 5_1_rld_counter.spthy --prove --stop-on-trace=SEQDFS
 // - The lemma has intentionally more restrictive constraints to make it easier to
 //   find the counterexample
-lemma clone_detection_in_compromised_previous_session_prover_key_unreliable[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key_unreliable[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 & Accept(v, p) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 & Desync(p, v) @i3 &
@@ -438,7 +438,7 @@ lemma clone_detection_in_compromised_previous_session_prover_key_unreliable[use_
 //   1. P answers ch1 with counter 2 and nonce nP1, A drops it, V times out
 //   2. A signs a response to ch2 with P's nonce nP1, and V accepts it
 //   3. P and V have the same state, and the next honest session is accepted
-lemma clone_detection_in_compromised_previous_session_prover_key_unreliable_accept[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key_unreliable_accept[use_induction]:
   "All p v %cP1 nP1 ch1 %cP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, nP1, ch1) @i2 & Accept(v, p) @i2 &
     Response(p, v, %cP2, nP2, ch2) @i3 &

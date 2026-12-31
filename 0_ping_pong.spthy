@@ -92,7 +92,7 @@ rule Reveal_ltk:
 
 
 // Verify the correctness of the protocol for a single session.
-lemma executability_honest:
+lemma executability_honest_single_session:
   exists-trace
   "Ex s nC #i. Verify(s, nC) @i &
     not(Ex #j. Reveal_ltk(s) @j)"

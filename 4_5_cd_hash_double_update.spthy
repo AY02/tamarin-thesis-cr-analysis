@@ -188,7 +188,7 @@ lemma prover_injective_agreement:
 
 // If V has detected, then either P's key or V's key has been cloned (or both have
 // been cloned).
-lemma clone_detection_soundness:
+lemma cd_soundness:
   "All p v #i2. Detect(v, p) @i2
     ==>
     (Ex #i1. Reveal_ltk_PV(p, v) @i1 & #i1 < #i2) |
@@ -198,7 +198,7 @@ lemma clone_detection_soundness:
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: P's key is not clonable.
-lemma clone_detection_in_compromised_previous_session_verifier_key[use_induction]:
+lemma cd_in_compromised_previous_session_verifier_key[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, hP1, nP1, ch1) @i2 &
     Response(p, v, hP2, nP2, ch2) @i3 &
@@ -213,7 +213,7 @@ lemma clone_detection_in_compromised_previous_session_verifier_key[use_induction
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: V's key is not clonable.
-lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, hP1, nP1, ch1) @i2 &
     Response(p, v, hP2, nP2, ch2) @i3 &
@@ -227,7 +227,7 @@ lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
 // If V has verified a response and subsequently completed a successful
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
-lemma clone_detection_in_compromised_previous_session_both_keys[use_induction]:
+lemma cd_in_compromised_previous_session_both_keys[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 #i2 #i3 #i4.
     Verify(v, p, hP1, nP1, ch1) @i2 &
     Response(p, v, hP2, nP2, ch2) @i3 &
@@ -244,7 +244,7 @@ lemma clone_detection_in_compromised_previous_session_both_keys[use_induction]:
 // exchanged hash chain.
 // False: The adversary intercepts and forges each message in such a way that it does
 // not trigger detection.
-lemma clone_detection_in_compromised_previous_session_both_keys_relaxed[use_induction]:
+lemma cd_in_compromised_previous_session_both_keys_relaxed[use_induction]:
   "All p v hP1 nP1 ch1 hP2 nP2 ch2 hP2_forged #i2 #i3 #i4.
     Verify(v, p, hP1, nP1, ch1) @i2 &
     Response(p, v, hP2, nP2, ch2) @i3 &

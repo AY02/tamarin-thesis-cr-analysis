@@ -66,7 +66,7 @@ The "Results" column gives the lemmas verified / falsified with Tamarin 1.12.0.
 |---|---|---|---|
 | `0_ping_pong.spthy` | Signed-nonce ping-pong between a client and a server (Tamarin toy example) | 3.3.1 | 4 / 0 |
 | `1_cram_digital_signature.spthy` | Signature-based CRAM with a single verifier | 4.2 | 3 / 1 |
-| `2_1_cross_session_attack.spthy` | CRAM with multiple verifiers, where the prover uses one key for all of them: cross-session attack | 4.2.1 | 2 / 1 |
+| `2_1_csa_single_key.spthy` | CRAM with multiple verifiers, where the prover uses one key for all of them: cross-session attack | 4.2.1 | 2 / 1 |
 | `2_2_csa_verifier_identity_binding.spthy` | Fix 1: the prover signs the verifier identity together with the challenge | 4.2.2 | 3 / 0 |
 | `2_3_csa_per_verifier_keying.spthy` | Fix 2: the prover uses a separate key pair for each verifier | 4.2.3 | 3 / 0 |
 | `3_1_cd_counter_unauthenticated_verifier.spthy` | Clone detection with counters, verifier not authenticated: resynchronization attack | 4.3.1 | 9 / 1 |
@@ -80,14 +80,14 @@ The "Results" column gives the lemmas verified / falsified with Tamarin 1.12.0.
 | `4_5_cd_hash_double_update.spthy` | Double-update hash chain: the chain absorbs the challenge, then the prover nonce | 4.4.4 | 9 / 1 |
 | `4_6_cd_hash_double_update_unauthenticated_verifier.spthy` | Double-update hash chain with an unauthenticated verifier | 4.4.4 | 6 / 1 |
 | `5_1_rld_counter.spthy` | Response loss detection with counters (detection without tolerance) | 4.5.1 | 19 / 2 |
-| `5_2_rl_counter_tolerance.spthy` | Response loss tolerance with counters (tolerance without detection) | 4.5.2 | 21 / 1 |
+| `5_2_rlt_counter.spthy` | Response loss tolerance with counters (tolerance without detection) | 4.5.2 | 21 / 1 |
 | `5_3_rld_hash.spthy` | Response loss detection with a double-update hash chain (the ideal protocol) | 4.6 | 19 / 0 |
 
 ### Notes on the response-loss models
 
 - **`5_1_rld_counter`**
   - The shared state `(cP, nP, ch)` also contains the challenge answered with the
-    nonce, as in `5_2_rl_counter_tolerance`. This prevents an adversary
+    nonce, as in `5_2_rlt_counter`. This prevents an adversary
     holding the prover's key from reusing a prover nonce and being accepted without
     any detection. It does not prevent the attack in which a cloning is passed off as
     a response loss, which is the known weakness of this variant.
@@ -99,11 +99,11 @@ The "Results" column gives the lemmas verified / falsified with Tamarin 1.12.0.
     ```
 
   - Under the default search strategy,
-    `clone_detection_in_compromised_previous_session_prover_key_unreliable` does
+    `cd_in_compromised_previous_session_prover_key_unreliable` does
     not terminate or makes Tamarin crash (`<<loop>>`). With `SEQDFS`, Tamarin finds
     its counterexample automatically in under a minute.
 
-- **`5_2_rl_counter_tolerance`**
+- **`5_2_rlt_counter`**
   - The shared state `(cP, nP, ch)` also contains the challenge answered with the
     nonce. Without this, an adversary holding the prover's key could reuse
     a prover nonce as the response to another challenge, and the verifier would

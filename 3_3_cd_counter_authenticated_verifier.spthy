@@ -226,7 +226,7 @@ lemma prover_injective_agreement:
 
 // If V has detected, then either P's key or V's key has been cloned (or both have
 // been cloned).
-lemma clone_detection_soundness:
+lemma cd_soundness:
   "All p v #i2. Detect(v, p) @i2
     ==>
     (Ex #i1. Reveal_ltk_PV(p, v) @i1 & #i1 < #i2) |
@@ -236,7 +236,7 @@ lemma clone_detection_soundness:
 // authentication session, then either the previous response came from P or it was
 // forged by A, triggering a detection.
 // Lemma relaxation: P's key is not clonable.
-lemma clone_detection_in_compromised_previous_session_verifier_key[use_induction]:
+lemma cd_in_compromised_previous_session_verifier_key[use_induction]:
   "All p v %cP1 ch1 %cP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, ch1) @i2 &
     Response(p, v, %cP2, ch2) @i3 &
@@ -253,7 +253,7 @@ lemma clone_detection_in_compromised_previous_session_verifier_key[use_induction
 // Lemma relaxation: V's key is not clonable.
 // False: A responds to the challenge before P, and then drops P's response when P
 // sends it.
-lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key[use_induction]:
   "All p v %cP1 ch1 %cP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, ch1) @i2 &
     Response(p, v, %cP2, ch2) @i3 &
@@ -269,7 +269,7 @@ lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
 // forged by A, triggering a detection.
 // False: The attack on the previous lemma applies here as well, since this lemma
 // does not exclude a compromise of V's key.
-lemma clone_detection_in_compromised_previous_session_both_keys[use_induction]:
+lemma cd_in_compromised_previous_session_both_keys[use_induction]:
   "All p v %cP1 ch1 %cP2 ch2 #i2 #i3 #i4.
     Verify(v, p, %cP1, ch1) @i2 &
     Response(p, v, %cP2, ch2) @i3 &

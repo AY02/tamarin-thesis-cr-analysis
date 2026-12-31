@@ -204,7 +204,7 @@ lemma prover_injective_agreement:
       Verify(v_i, p_i, hP, ch) @i & Accept(v_i, p_i) @i & not(#i = #i2))"
 
 // If V has detected, then P's key has been cloned.
-lemma clone_detection_soundness:
+lemma cd_soundness:
   "All p v #i2. Detect(v, p) @i2
     ==>
     (Ex #i1. Reveal_ltk_PV(p, v) @i1 & #i1 < #i2)"
@@ -215,7 +215,7 @@ lemma clone_detection_soundness:
 // Lemma relaxation: V's key is not clonable.
 // False: A responds to the challenge before P, and then drops P's response when P
 // sends it.
-lemma clone_detection_in_compromised_previous_session_prover_key[use_induction]:
+lemma cd_in_compromised_previous_session_prover_key[use_induction]:
   "All p v hP1 ch1 hP2 ch2 #i2 #i3 #i4.
     Verify(v, p, hP1, ch1) @i2 &
     Response(p, v, hP2, ch2) @i3 &

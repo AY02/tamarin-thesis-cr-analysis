@@ -88,7 +88,7 @@ rule Reveal_ltk:
 
 
 // Verify the correctness of the protocol for a single authentication session.
-lemma executability_honest:
+lemma executability_honest_single_session:
   exists-trace
   "Ex p v ch #i. Accept(v, p, ch) @i &
     not(Ex #j. Reveal_ltk(p, v) @j)"

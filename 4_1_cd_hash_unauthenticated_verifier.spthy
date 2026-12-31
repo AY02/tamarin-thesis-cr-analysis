@@ -185,7 +185,7 @@ lemma prover_injective_agreement:
 // If V has detected, then P's key has been cloned.
 // False: A sends a fake challenge to P, who responds, causing the hash chains to
 // become permanently out of sync.
-lemma clone_detection_soundness:
+lemma cd_soundness:
   "All p v #i2. Detect(v, p) @i2 &
     // The following implication is just to make the graph cleaner (it can be removed
     // without problems).
